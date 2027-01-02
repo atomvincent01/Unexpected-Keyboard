@@ -148,6 +148,24 @@ public class CurrentlyTypedWordTest
     assertFalse(EditorConfig.supports_word_tracking(InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, true));
   }
 
+  @Test public void filter_backspace_crosses_word_boundary_despite_stale_selection()
+  {
+    for (String echo : new String[] { "Ap", "AP", "App", "" })
+    {
+      remote_editor(echo, "");
+      word._remote_filter = true;
+      word.typed("Windows App");
+      for (String expected : new String[] { "Ap", "A", "", "Windows", "Window", "Windo", "Wind" })
+      {
+        word.selection_updated(0, echo.length(), echo.length());
+        word.event_sent(KeyEvent.KEYCODE_DEL, 0);
+        assertEquals(echo, expected, suggested);
+      }
+      word.typed("er");
+      assertEquals("Winder", suggested);
+    }
+  }
+
   @Test public void completion_echo_with_new_suffix_is_limited_to_the_edit()
   {
     RemoteText text = new RemoteText("ein Test mit Werbe", 0, null);
@@ -241,12 +259,16 @@ public class CurrentlyTypedWordTest
 
   @Test public void real_move_to_start_still_inserts_before_the_word()
   {
-    remote_editor("s");
-    word.typed("s");
-    word.selection_updated(1, 0, 0);
-    word.typed("a");
-    assertEquals("as", suggested);
-    assertEquals(-1, word.cursor_relative());
+    for (boolean filter : new boolean[] { false, true })
+    {
+      remote_editor("s");
+      word._remote_filter = filter;
+      word.typed("s");
+      word.selection_updated(1, 0, 0);
+      word.typed("a");
+      assertEquals("as", suggested);
+      assertEquals(-1, word.cursor_relative());
+    }
   }
 
   @Test public void delayed_selection_requires_a_confirmed_empty_editor()

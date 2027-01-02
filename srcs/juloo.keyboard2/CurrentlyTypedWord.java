@@ -28,6 +28,7 @@ public final class CurrentlyTypedWord
   boolean _has_selection = false;
   /** Used to avoid concurrent refreshes in [delayed_refresh()]. */
   boolean _refresh_pending = false;
+  boolean _remote_filter;
   /** Only keep text that was just typed into a transient editor. */
   boolean _transient_buffer;
   private boolean _typed_at_end;
@@ -101,9 +102,10 @@ public final class CurrentlyTypedWord
     _ic = e.should_show_candidates_view ? ic : null;
     _suppress_text = !e.should_show_candidates_view;
     _transient_buffer = e.track_remote_edits;
+    _remote_filter = e.remote_filter;
     _enabled = true;
     _has_selection = e.initial_sel_start != e.initial_sel_end;
-    if (resume && !_has_selection && keep_remote_word(e.initial_sel_start))
+    if (resume && !_has_selection && keep_remote_word(e.initial_sel_start, false))
     {
       read_remote();
       return;
@@ -177,7 +179,7 @@ public final class CurrentlyTypedWord
     }
     else if (newSelStart != _cursor)
     {
-      if (_remote != null && keep_remote_word(newSelStart))
+      if (_remote != null && keep_remote_word(newSelStart, _remote_filter))
         return;
       _typed_at_end = false;
       _remote = null;
@@ -203,11 +205,20 @@ public final class CurrentlyTypedWord
 
   /** The client may only echo the latest suffix, even after accepting a
       suggestion and its space. Check both sides of our local cursor. */
-  private boolean keep_remote_word(int position)
+  private boolean keep_remote_word(int position, boolean filter_update)
   {
     if (_ic == null)
       return false;
     CharSequence after = _ic.getTextAfterCursor(1, 0);
+    // The filter's selection follows the Android input buffer, not the
+    // remote caret. A previous word can still be present after backspacing
+    // across a space. Only trust our own edits within this active field.
+    if (filter_update && _remote.cursor == _remote.text.length()
+        && (after == null || after.length() == 0))
+    {
+      _cursor = Math.max(0, position);
+      return true;
+    }
     CharSequence before = _ic.getTextBeforeCursor(CONTEXT_LENGTH + 1, 0);
     int n = before == null ? 0 : before.length();
     boolean split = _cursor >= 0 && _cursor < _remote.cursor;
@@ -383,7 +394,7 @@ public final class CurrentlyTypedWord
     Logs.debug("Refresh current word");
     boolean check_move = _refresh_pending && _remote != null && !_has_selection;
     _refresh_pending = false;
-    if (check_move && keep_remote_word(0))
+    if (check_move && keep_remote_word(0, false))
       return;
     if (_has_selection || _ic == null)
     {

@@ -42,6 +42,7 @@ public final class EditorConfig
   public int initial_sel_end;
   /** The remote document can keep the text when the local input buffer is cleared. */
   boolean transient_input_buffer;
+  boolean remote_filter;
   boolean restarting_remote_field;
   boolean track_remote_edits;
   private int field_id;
@@ -144,6 +145,7 @@ public final class EditorConfig
         && !sensitive_hint(info.fieldName)
         && !sensitive_hint(initial_text_before_cursor) && !sensitive_hint(initial_text_after_cursor);
     restarting_remote_field = same_field && track_remote_edits;
+    remote_filter = track_remote_edits && variation == InputType.TYPE_TEXT_VARIATION_FILTER;
   }
 
   /** Windows App uses a filter as its temporary input field. */
