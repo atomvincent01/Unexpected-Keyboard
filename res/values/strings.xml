@@ -47,6 +47,8 @@
     <string name="pref_hide_suggestions_bar_summary">Hide the bar above the keyboard without changing word completion.</string>
     <string name="pref_space_bar_auto_complete_title">Autocomplete with the space bar</string>
     <string name="pref_space_bar_auto_complete_summary">Enter the best suggestion by pressing space</string>
+    <string name="pref_german_context_title">German context suggestions</string>
+    <string name="pref_german_context_summary">Use the previous two words and complete compound nouns offline with a German dictionary. No typing history is saved.</string>
     <string name="pref_suggestions_add_space_title">Automatically add a space</string>
     <string name="pref_suggestions_add_space_summary">Add a space after the selected word and remove it if you type punctuation next.</string>
     <string name="pref_suggestion_keys">Suggestion keys</string>

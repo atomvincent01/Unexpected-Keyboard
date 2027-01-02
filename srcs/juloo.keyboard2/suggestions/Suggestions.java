@@ -15,6 +15,9 @@ public final class Suggestions
   Callback _callback;
   Config _config;
   boolean _enabled;
+  /** Never commit a prediction automatically on space. */
+  public boolean manual_only;
+
   /** Current suggestions. The best suggestion is at index [0]. */
   public String[] suggestions = new String[MAX_COUNT];
   /** Number of suggestions at the beginning of the [suggestions] array that
@@ -46,19 +49,55 @@ public final class Suggestions
     clear();
   }
 
+  public boolean use_context()
+  {
+    String name = _config.current_dictionary_name;
+    return _config.german_model != null && _config.current_dictionary != null
+        && _config.editor_config.allow_context
+        && ("de".equals(name) || "de_AT".equals(name) || "de_CH".equals(name));
+  }
+
   public void currently_typed_word(String word)
+  {
+    currently_typed_word(word, null);
+  }
+
+  public void currently_typed_word(String word, String context)
   {
     if (!_enabled || !_config.editor_config.should_show_candidates_view)
       return;
-    if (word.length() < 2 || _config.current_dictionary == null)
+    int limit = Math.max(SHORTCUT_COUNT, _config.suggestion_count());
+    boolean german = context != null && use_context();
+    int tail = german ? word.lastIndexOf('-') + 1 : 0;
+    if (word.length() - tail < 2 || _config.current_dictionary == null)
       clear();
     else
-      query_suggestions(word, Math.max(SHORTCUT_COUNT, _config.suggestion_count()));
+    {
+      query_suggestions(word.substring(tail), limit);
+      if (tail > 0)
+        restore_prefix(word.substring(0, tail));
+    }
+    if (german)
+    {
+      String first = suggestions[0];
+      count = _config.german_model.complete(context, word, _config.current_dictionary,
+          suggestions, count, limit);
+      manual_only = count > 0 && (tail > 0 || !suggestions[0].equals(first));
+    }
     _callback.set_suggestions(this);
+  }
+
+  /** A completion replaces the whole compound, including earlier components. */
+  void restore_prefix(String prefix)
+  {
+    for (int i = 0; i < count; i++)
+      suggestions[i] = prefix + suggestions[i];
+    emoji_suggestion = null;
   }
 
   void clear()
   {
+    manual_only = false;
     count = 0;
     Arrays.fill(suggestions, null);
     emoji_suggestion = null;

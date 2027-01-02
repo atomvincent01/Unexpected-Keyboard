@@ -20,6 +20,7 @@ public class ConfigPrefs
   public float suggestions_offset_right;
   public boolean space_bar_auto_complete;
   public boolean suggestions_add_space;
+  public boolean german_context;
   public float swipe_dist;
   public int circle_sensitivity;
   public float slider_sensitivity;
@@ -75,6 +76,7 @@ public class ConfigPrefs
     suggestions_offset_right = prefs.getFloat("suggestions_offset_right", 0.0f);
     space_bar_auto_complete = prefs.getBoolean("space_bar_auto_complete", false);
     suggestions_add_space = prefs.getBoolean("suggestions_add_space", true);
+    german_context = prefs.getBoolean("german_context", true);
     swipe_dist = float_of_string(prefs.getString("swipe_dist", "15"), 15.0f);
     circle_sensitivity = int_of_string(prefs.getString("circle_sensitivity", "2"), 2);
     slider_sensitivity = float_of_string(prefs.getString("slider_sensitivity", "30"), 30.0f);

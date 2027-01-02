@@ -17,6 +17,17 @@ public class SuggestionsTest
     assertArrayEquals(words.toArray(), results.suggestions);
   }
 
+  @Test public void compound_keeps_the_typed_prefix_and_ranked_endings()
+  {
+    List<String> words = Arrays.asList("haus", "Haus", "Hause", "Häuser");
+    results.rank(words::get, 0, new int[] {1, 2, 3}, 0, true, 6);
+    results.emoji_suggestion = "🏠";
+    results.restore_prefix("E-Auto-");
+    assertArrayEquals(new String[] { "E-Auto-Haus", "E-Auto-Hause", "E-Auto-Häuser",
+        null, null, null }, results.suggestions);
+    assertNull(results.emoji_suggestion);
+  }
+
   @Test public void skip_aliases_and_duplicates_after_capitalization()
   {
     List<String> words = Arrays.asList("ladegerät", "Ladegerät", "ladegeräte",

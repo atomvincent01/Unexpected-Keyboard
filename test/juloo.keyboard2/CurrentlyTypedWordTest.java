@@ -59,14 +59,16 @@ public class CurrentlyTypedWordTest
     assertEquals(0, word.cursor_relative());
   }
 
-  @Test public void backspace_after_remote_space_keeps_the_word()
+  @Test public void backspace_after_remote_space_keeps_the_word_and_prior_context()
   {
     remote_editor("", "");
+    word.context = "die";
     word.typed("Tastatur");
     word.typed(" ");
     word.selection_updated(9, 0, 0);
     word.event_sent(KeyEvent.KEYCODE_DEL, 0);
     assertEquals("Tastatur", suggested);
+    assertEquals("die", word.context);
     for (int i = 0; i < 4; i++)
     {
       word.event_sent(KeyEvent.KEYCODE_DEL, 0);
@@ -78,30 +80,14 @@ public class CurrentlyTypedWordTest
     assertEquals(1, word._cursor);
   }
 
-  @Test public void remote_space_requires_a_single_word_or_confirmed_suggestion()
-  {
-    remote_editor("", "");
-    word.typed("pasted text ");
-    assertFalse(word.remote_word_at_end());
-    word.typed("'quoted'");
-    word.typed(" ");
-    assertFalse(word.remote_word_at_end());
-  }
-
-  @Test public void sensitive_editor_hints_prevent_remote_resume()
-  {
-    assertTrue(EditorConfig.sensitive_hint("Passwort"));
-    assertTrue(EditorConfig.sensitive_hint("••••"));
-    assertFalse(EditorConfig.sensitive_hint("Nachricht"));
-    assertFalse(EditorConfig.sensitive_hint(null));
-  }
-
   @Test public void remote_enter_drops_the_old_word_even_without_a_new_editor()
   {
     remote_editor("", "");
+    word.context = "ein";
     word.typed("Altwort");
     word.event_sent(KeyEvent.KEYCODE_ENTER, 0);
     assertEquals("", suggested);
+    assertEquals("", word.context);
     assertFalse(word._refresh_pending);
     word.typed("neu");
     assertEquals("neu", suggested);
@@ -227,6 +213,24 @@ public class CurrentlyTypedWordTest
     assertEquals(0, word._cursor);
   }
 
+  @Test public void remote_space_requires_a_single_word_or_confirmed_suggestion()
+  {
+    remote_editor("", "");
+    word.typed("pasted text ");
+    assertFalse(word.remote_word_at_end());
+    word.typed("'quoted'");
+    word.typed(" ");
+    assertFalse(word.remote_word_at_end());
+  }
+
+  @Test public void sensitive_editor_hints_prevent_remote_resume()
+  {
+    assertTrue(EditorConfig.sensitive_hint("Passwort"));
+    assertTrue(EditorConfig.sensitive_hint("••••"));
+    assertFalse(EditorConfig.sensitive_hint("Nachricht"));
+    assertFalse(EditorConfig.sensitive_hint(null));
+  }
+
   @Test public void releasing_shift_keeps_the_prefix_across_a_remote_flush()
   {
     remote_editor("");
@@ -300,6 +304,66 @@ public class CurrentlyTypedWordTest
     assertEquals(-6, word.cursor_relative());
     word.typed("a");
     assertEquals("asecond", suggested);
+  }
+
+  @Test public void german_compound_survives_typing_and_cursor_moves()
+  {
+    word.context = "";
+    place_cursor("das Auto", "");
+    word.typed("-");
+    word.typed("Ha");
+    assertEquals("Auto-Ha", suggested);
+    word.typed("us ");
+    assertEquals("das auto-haus", word.context);
+    String compound = "Auto-Haus";
+    for (int i = 0; i <= compound.length(); i++)
+    {
+      place_cursor("das " + compound.substring(0, i), compound.substring(i) + ".");
+      assertEquals(compound, suggested);
+      assertEquals(i - compound.length(), word.cursor_relative());
+      assertFalse(word.is_eol());
+    }
+    place_cursor("Auto", "Haus");
+    word.typed("-");
+    assertEquals(compound, suggested);
+    assertEquals(-4, word.cursor_relative());
+  }
+
+  @Test public void only_a_single_hyphen_between_letters_joins_german_words()
+  {
+    place_cursor("Auto-Haus", "");
+    assertEquals("Haus", suggested);
+    word.context = "";
+    for (String prefix : new String[] {"Auto_", "Auto--", "12-", "-"})
+    {
+      place_cursor(prefix, "Haus");
+      assertEquals("Haus", suggested);
+      assertEquals(-4, word.cursor_relative());
+    }
+    place_cursor("Auto", "");
+    word.typed("-");
+    word.typed("12");
+    assertEquals("12", suggested);
+    word.typed("_Haus");
+    assertEquals("Haus", suggested);
+    place_cursor("Auto", "_Haus");
+    assertEquals("Auto", suggested);
+    assertFalse(word.is_eol());
+  }
+
+  @Test public void remote_flush_after_space_keeps_the_two_previous_words()
+  {
+    remote_editor("", "");
+    word.context = "";
+    word.typed("mit dem ");
+    word.selection_updated(0, 1, 1);
+    word.selection_updated(1, 0, 0);
+    assertEquals("mit dem", word.context);
+    word.typed("Au");
+    assertEquals("Au", suggested);
+    assertEquals("mit dem", word.context);
+    word.selection_updated(2, 0, 2);
+    assertEquals("", word.context);
   }
 
   @Test public void punctuation_stays_outside_the_replacement_range()

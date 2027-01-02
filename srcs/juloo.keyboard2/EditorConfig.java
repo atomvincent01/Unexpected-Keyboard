@@ -49,6 +49,7 @@ public final class EditorConfig
   /** Suggestions. */
   // Doesn't override [_config.suggestions_enabled].
   public boolean should_show_candidates_view;
+  public boolean allow_context;
 
   /** Editors can reveal a mask even when they omit the password variation. */
   private static final Pattern SENSITIVE = Pattern.compile(
@@ -135,10 +136,14 @@ public final class EditorConfig
     initial_sel_start = info.initialSelStart;
     initial_sel_end = info.initialSelEnd;
     transient_input_buffer = "com.microsoft.rdc.androidx".equals(info.packageName);
+    /* Suggestions */
+    boolean suggestions_allowed = should_show_candidates_view
+        && (info.inputType & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0;
+    allow_context = suggestions_allowed
+        && (VERSION.SDK_INT < 26 || (options & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0);
     // Both sides of a restart must be ordinary text fields in Windows App.
     int variation = info.inputType & InputType.TYPE_MASK_VARIATION;
-    track_remote_edits = transient_input_buffer && should_show_candidates_view
-        && (info.inputType & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0
+    track_remote_edits = transient_input_buffer && suggestions_allowed
         && supports_word_tracking(variation, transient_input_buffer)
         && !sensitive_hint(info.hintText) && !sensitive_hint(info.label)
         && !sensitive_hint(info.fieldName)

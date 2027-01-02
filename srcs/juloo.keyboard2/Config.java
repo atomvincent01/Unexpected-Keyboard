@@ -17,6 +17,7 @@ import juloo.keyboard2.prefs.CustomExtraKeysPreference;
 import juloo.keyboard2.prefs.ExtraKeysPreference;
 import juloo.keyboard2.prefs.LayoutGroupsPreference;
 import juloo.keyboard2.prefs.LayoutsPreference;
+import juloo.keyboard2.suggestions.GermanModel;
 
 public final class Config extends ConfigPrefs
 {
@@ -73,6 +74,7 @@ public final class Config extends ConfigPrefs
   public DeviceLocales device_locales = null;
   public Cdict current_dictionary = null; // Might be 'null'.
   public Cdict emoji_dictionary = null; // Might be 'null'.
+  public GermanModel german_model;
   public String current_dictionary_name = null; // Internal name for the current dictionary
   /** Whether to show the dictionary switching button in the candidates view. */
   public boolean should_show_dictionary_switch = false;
@@ -113,6 +115,10 @@ public final class Config extends ConfigPrefs
   public void refresh(Resources res, Boolean foldableUnfolded, Dictionaries dicts)
   {
     load(_prefs);
+    if (!german_context || !suggestions)
+      german_model = null;
+    else if (german_model == null)
+      german_model = GermanModel.load(res);
     DisplayMetrics dm = res.getDisplayMetrics();
     orientation_landscape = res.getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
     foldable_unfolded = foldableUnfolded;

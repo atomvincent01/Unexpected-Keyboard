@@ -53,6 +53,7 @@ public final class KeyEventHandler
     InputConnection ic = _recv.getCurrentInputConnection();
     _autocap.started(_config, ic);
     _suggestions.started();
+    _typedword.context = _suggestions.use_context() ? "" : null;
     _typedword.started(_config, ic);
     _move_cursor_force_fallback =
       _config.editor_config.should_move_cursor_force_fallback || _typedword._transient_buffer;
@@ -171,13 +172,16 @@ public final class KeyEventHandler
   @Override
   public void currently_typed_word(String word)
   {
-    _suggestions.currently_typed_word(word);
+    _suggestions.currently_typed_word(word, _typedword.context);
   }
 
   public void dictionary_changed()
   {
     // Refresh the suggestions immediately after dictionary changed.
-    _suggestions.currently_typed_word(_typedword.get());
+    boolean enabled = _suggestions.use_context();
+    if (enabled != (_typedword.context != null))
+      _typedword.context = enabled ? "" : null;
+    currently_typed_word(_typedword.get());
   }
 
   public void layout_changed(KeyboardData l)
@@ -294,8 +298,7 @@ public final class KeyEventHandler
       return;
     }
     _typedword.typed(text);
-    boolean committed = conn.commitText(text, 1);
-    if (!committed && _typedword._transient_buffer)
+    if (!conn.commitText(text, 1) && _typedword._transient_buffer)
       _typedword.refresh_current_word();
   }
 
@@ -624,6 +627,7 @@ public final class KeyEventHandler
   void handle_space_bar()
   {
     if (_config.space_bar_auto_complete && _suggestions.count > 0
+        && !_suggestions.manual_only
         && !_typedword.is_selection_not_empty()
         && _typedword.cursor_relative() == 0
         && _last_action == LastAction.OTHER)
