@@ -151,7 +151,7 @@ public final class CurrentlyTypedWord
       if (_remote == null && _w.length() <= CONTEXT_LENGTH && is_eol())
         _remote = new RemoteText(_w, _w_cursor, null);
       if (_remote != null)
-        _remote.insert(s);
+        _remote.insert(s, suggestion_with_space);
       if (spaced && suggestion_with_space)
         _spaced_suggestion = _w.toString() + s;
     }
@@ -210,13 +210,10 @@ public final class CurrentlyTypedWord
     CharSequence after = _ic.getTextAfterCursor(1, 0);
     CharSequence before = _ic.getTextBeforeCursor(CONTEXT_LENGTH + 1, 0);
     int n = before == null ? 0 : before.length();
-    if (_remote.echoes_backspace(before, after))
-      return true;
     boolean split = _cursor >= 0 && _cursor < _remote.cursor;
-    if (n == 0 && position != 0 && !split && (before == null || after == null))
-      return false;
-    if (!_remote.agrees(before, after))
-      return false;
+    boolean unavailable = n == 0 && position != 0 && !split && (before == null || after == null);
+    if (unavailable || !_remote.agrees(before, after))
+      return _remote.echoes_edit(before, after);
     _cursor = n;
     return true;
   }

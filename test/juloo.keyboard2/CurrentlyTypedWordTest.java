@@ -148,22 +148,40 @@ public class CurrentlyTypedWordTest
     assertFalse(EditorConfig.supports_word_tracking(InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, true));
   }
 
+  @Test public void completion_echo_with_new_suffix_is_limited_to_the_edit()
+  {
+    RemoteText text = new RemoteText("ein Test mit Werbe", 0, null);
+    text.insert("anzeige ", true);
+    assertTrue(text.remove(8, 0));
+    text.insert("an", false);
+    assertTrue(text.echoes_edit("anzeige an", ""));
+    assertFalse(text.echoes_edit("Test", ""));
+    assertFalse(text.echoes_edit("anders an", ""));
+    assertFalse(text.echoes_edit("Werbe", "a"));
+    assertTrue(text.edit(KeyEvent.KEYCODE_DPAD_LEFT));
+    assertFalse(text.echoes_edit("anzeige", ""));
+  }
+
   @Test public void delayed_backspace_echo_does_not_replace_the_edited_word()
   {
-    remote_editor("anzeige ", "");
-    word.typed("ein erster test mit Werbe");
-    word.typed("anzeige ", true);
-    for (int i = 0; i < 8; i++)
+    for (String echo : new String[] { "Werbe", "anzeige", "Werbeanzeige", "anzeige " })
     {
-      word.event_sent(KeyEvent.KEYCODE_DEL, 0);
-      word.selection_updated(0, 8, 8);
+      remote_editor(echo, "");
+      word.typed("ein erster test mit Werbe");
+      word.typed("anzeige ", true);
+      word.selection_updated(0, echo.length(), echo.length());
+      for (int i = 0; i < 8; i++)
+      {
+        word.event_sent(KeyEvent.KEYCODE_DEL, 0);
+        word.selection_updated(0, 8, 8);
+      }
+      assertEquals(echo, "Werbe", suggested);
+      word.typed("a");
+      word.selection_updated(8, 0, 0);
+      word.typed("n");
+      assertEquals(echo, "Werbean", suggested);
+      assertEquals(0, word.cursor_relative());
     }
-    assertEquals("Werbe", suggested);
-    word.typed("a");
-    word.selection_updated(8, 0, 0);
-    word.typed("n");
-    assertEquals("Werbean", suggested);
-    assertEquals(0, word.cursor_relative());
   }
 
   @Test public void remote_navigation_rebuilds_both_sides_of_the_word()
@@ -191,7 +209,7 @@ public class CurrentlyTypedWordTest
     RemoteText text = new RemoteText("x\uD801\uDC00y", -1, null);
     assertTrue(text.edit(KeyEvent.KEYCODE_DEL));
     assertEquals("xy", text.text.toString());
-    for (int i = 0; i < 3 * CurrentlyTypedWord.CONTEXT_LENGTH; i++) text.insert("s");
+    for (int i = 0; i < 3 * CurrentlyTypedWord.CONTEXT_LENGTH; i++) text.insert("s", false);
     assertTrue(text.text.length() <= 2 * CurrentlyTypedWord.CONTEXT_LENGTH);
     assertFalse(text.edit(KeyEvent.KEYCODE_MOVE_HOME));
     assertFalse(text.edit(KeyEvent.KEYCODE_DPAD_DOWN));

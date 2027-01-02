@@ -11,10 +11,10 @@ final class RemoteText
   int cursor;
   String initial_context;
   private boolean clipped_start, clipped_end;
-  // A client may still echo part of the text we have just erased. Keep
-  // one bounded pre-delete snapshot, never a history of input events.
-  private String before_backspace;
-  private int kept;
+  // The client can report fragments of a completion before its trailing
+  // space, during deletion or after typing a new suffix. Keep one snapshot.
+  private String snapshot;
+  private int edit_start, kept;
 
   RemoteText(CharSequence word, int relative, String context)
   {
@@ -23,14 +23,24 @@ final class RemoteText
     cursor = text.length() + relative;
   }
 
-  void insert(String s)
+  void insert(String s, boolean completion)
   {
     if (s.indexOf(' ') >= 0 || text.length() + s.length() > LIMIT)
-      before_backspace = null;
+      snapshot = null;
     text.insert(cursor, s);
     cursor += s.length();
-    if (text.length() <= LIMIT)
-      return;
+    if (text.length() > LIMIT)
+      trim();
+    if (completion && cursor == text.length())
+    {
+      snapshot = text.toString();
+      edit_start = Math.max(0, cursor - s.length());
+      kept = cursor;
+    }
+  }
+
+  private void trim()
+  {
     int start = Math.max(0, Math.min(cursor - LIMIT / 2, text.length() - LIMIT));
     int end = start + LIMIT;
     if (end < text.length())
@@ -54,12 +64,16 @@ final class RemoteText
     if (before > cursor || cursor + after > text.length())
       return false;
     if (before == 0 || after != 0)
-      before_backspace = null;
+      snapshot = null;
     else
     {
-      if (before_backspace == null || kept != cursor)
-        before_backspace = text.substring(0, cursor);
+      if (snapshot == null || kept != cursor)
+      {
+        snapshot = text.substring(0, cursor);
+        edit_start = cursor;
+      }
       kept = cursor - before;
+      edit_start = Math.min(edit_start, kept);
     }
     text.delete(cursor - before, cursor + after);
     cursor -= before;
@@ -70,7 +84,7 @@ final class RemoteText
   boolean edit(int key)
   {
     if (key != KeyEvent.KEYCODE_DEL)
-      before_backspace = null;
+      snapshot = null;
     int pos = cursor;
     switch (key)
     {
@@ -102,16 +116,26 @@ final class RemoteText
     }
   }
 
-  /** A delayed echo must end inside the removed range. Never restore its
-      contents or use its position as the current remote caret. */
-  boolean echoes_backspace(CharSequence before, CharSequence after)
+  /** A delayed echo can stop at the old prefix or inside the edit. Never
+      use its position as the current remote caret. */
+  boolean echoes_edit(CharSequence before, CharSequence after)
   {
-    if (before_backspace == null || (after != null && after.length() != 0))
+    if (snapshot == null || (after != null && after.length() != 0))
       return false;
     if (before == null || before.length() == 0)
       return true;
-    int start = before_backspace.lastIndexOf(before.toString());
-    return start >= 0 && start + before.length() > kept;
+    String echo = before.toString();
+    if (inside_edit(echo))
+      return true;
+    int added = cursor - kept;
+    return added > 0 && added < echo.length() && echo.endsWith(text.substring(kept, cursor))
+        && inside_edit(echo.substring(0, echo.length() - added));
+  }
+
+  private boolean inside_edit(String fragment)
+  {
+    int start = snapshot.lastIndexOf(fragment);
+    return start >= 0 && start + fragment.length() >= edit_start;
   }
 
   boolean agrees(CharSequence before, CharSequence after)
