@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+  <bool name="quick_settings_tile_enabled">false</bool>
   <dimen name="margin_top">3dp</dimen>
   <dimen name="key_padding">2dp</dimen>
   <dimen name="emoji_grid_height">250dp</dimen>

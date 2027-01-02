@@ -39,6 +39,13 @@ public class SettingsActivity extends PreferenceActivity
     finish();
   }
 
+  // Android opens this activity from the IME settings. It only uses XML preferences.
+  @Override
+  protected boolean isValidFragment(String fragmentName)
+  {
+    return false;
+  }
+
   protected void onStop()
   {
     DirectBootAwarePreferences

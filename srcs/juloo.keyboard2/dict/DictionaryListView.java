@@ -1,13 +1,13 @@
 package juloo.keyboard2.dict;
 
 import android.content.Context;
+import android.text.format.Formatter;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -102,15 +102,17 @@ public class DictionaryListView extends LinearLayout
     {
       this.view = view;
       dict_name = ds.dict_name(dict_index);
-      float size_mb = ds.size(dict_index) / 1048576.f;
+      String name = ds.display_name(dict_index);
       ((TextView)view.findViewById(R.id.dictionary_download_locale))
-        .setText(ds.display_name(dict_index));
+        .setText(name);
       ((TextView)view.findViewById(R.id.dictionary_download_size))
-        .setText(NumberFormat.getInstance().format(size_mb) + "MB");
+        .setText(Formatter.formatFileSize(getContext(), ds.size(dict_index)));
       ImageView button =
         (ImageView)view.findViewById(R.id.dictionary_download_button);
-      button.setImageResource((_content == Content.INSTALLED) ?
-          R.drawable.ic_delete : R.drawable.ic_download);
+      boolean installed = _content == Content.INSTALLED;
+      button.setImageResource(installed ? R.drawable.ic_delete : R.drawable.ic_download);
+      button.setContentDescription(getContext().getString(installed ?
+          R.string.dictionary_remove_action : R.string.dictionary_download_action, name));
       button.setOnClickListener(this);
     }
 

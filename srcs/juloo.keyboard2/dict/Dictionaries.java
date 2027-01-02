@@ -120,7 +120,7 @@ public final class Dictionaries
 
   /** Private */
 
-  Context _context;
+  private final Context _context;
   Set<String> _installed_dictionaries;
   SharedPreferences _shared_prefs;
   Map<String, Cdict[]> _loaded_dictionaries;
@@ -131,7 +131,7 @@ public final class Dictionaries
 
   Dictionaries(Context ctx, SharedPreferences prefs)
   {
-    _context = ctx;
+    _context = ctx.getApplicationContext();
     _installed_dictionaries = new HashSet();
     _shared_prefs = prefs;
     _loaded_dictionaries = new TreeMap<String, Cdict[]>();

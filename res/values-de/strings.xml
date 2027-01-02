@@ -141,6 +141,9 @@
     <string name="pref_slider_sensitivity_medium">Mittel</string>
     <string name="pref_slider_sensitivity_fast">Schnell</string>
     <string name="launcher_button_dictionaries">Wörterbücher installieren</string>
+    <string name="gesture_swipe">Wische auf der Taste U von der Mitte nach rechts oben.</string>
+    <string name="gesture_circle">Wische auf der Taste G von der Mitte nach oben und dann in einem Bogen nach rechts.</string>
+    <string name="gesture_round_trip">Wische auf der Taste G von der Mitte nach rechts oben und wieder zurück.</string>
     <string name="key_descr_delete_word">Ein Wort löschen</string>
     <string name="key_descr_forward_delete_word">Ein Wort rechts löschen</string>
     <string name="key_descr_gesture">Geste</string>
@@ -166,6 +169,8 @@
     <string name="pref_split_layout_wide">Bei breiten Bildschirmen</string>
     <string name="pref_split_layout">Geteiltes Layout</string>
     <string name="dictionaries_download_failed">Download fehlgeschlagen</string>
+    <string name="dictionary_download_action">Wörterbuch für %s herunterladen</string>
+    <string name="dictionary_remove_action">Wörterbuch für %s entfernen</string>
     <string name="pref_theme_e_dracula">Dracula</string>
     <string name="dictionary_switcher_title">Sprache ändern</string>
     <string name="pref_suggestions_add_space_title">Leerzeichen automatisch hinzufügen</string>

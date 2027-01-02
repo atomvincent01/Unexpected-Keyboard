@@ -33,12 +33,12 @@
     <attr name="keyBorderColorRight" format="color"/>
     <attr name="keyBorderColorBottom" format="color"/>
     <!-- Emoji pane -->
-    <attr name="emoji_button_bg" type="color" format="color"/>
-    <attr name="emoji_color" type="color" format="color"/>
-    <attr name="emoji_key_bg" type="color" format="color"/>
-    <attr name="emoji_key_text" type="color" format="color"/>
+    <attr name="emoji_button_bg" format="color"/>
+    <attr name="emoji_color" format="color"/>
+    <attr name="emoji_key_bg" format="color"/>
+    <attr name="emoji_key_text" format="color"/>
     <!-- Clipboard pane -->
-    <attr name="clipboard_divider_color" type="color" format="color"/>
+    <attr name="clipboard_divider_color" format="color"/>
     <attr name="clipboard_divider_height" format="dimension"/>
     <!-- System integration -->
     <attr name="navigationBarColor" format="color"/>
@@ -58,9 +58,9 @@
     <item name="keyBorderWidthSpaceBar">?attr/keyBorderWidth</item>
     <item name="secondaryDimming">0.25</item>
     <item name="greyedDimming">0.5</item>
-    <item name="emoji_key_bg" type="color">?attr/emoji_button_bg</item>
-    <item name="emoji_key_text" type="color">?attr/colorLabel</item>
-    <item name="clipboard_divider_color" type="color">?attr/colorKey</item>
+    <item name="emoji_key_bg">?attr/emoji_button_bg</item>
+    <item name="emoji_key_text">?attr/colorLabel</item>
+    <item name="clipboard_divider_color">?attr/colorKey</item>
     <item name="clipboard_divider_height">1px</item>
     <item name="suggestions_background">?attr/colorKeyboard</item>
     <item name="suggestions_border_radius">?attr/keyBorderRadius</item>
@@ -81,8 +81,8 @@
     <item name="colorLabelActivated">#3399ff</item>
     <item name="colorLabelLocked">#33cc33</item>
     <item name="colorSubLabel">#cccccc</item>
-    <item name="emoji_button_bg" type="color">#202020</item>
-    <item name="emoji_color" type="color">#ffffff</item>
+    <item name="emoji_button_bg">#202020</item>
+    <item name="emoji_color">#ffffff</item>
   </style>
   <style name="Light" parent="BaseTheme">
     <item name="android:isLightTheme">true</item>
@@ -149,7 +149,7 @@
     <item name="colorSubLabel">#333333</item>
     <item name="emoji_button_bg">#ffffff</item>
     <item name="emoji_color">#000000</item>
-    <item name="clipboard_divider_color" type="color">#eeeeee</item>
+    <item name="clipboard_divider_color">#eeeeee</item>
   </style>
   <style name="ePaper" parent="BaseTheme">
     <item name="android:isLightTheme">true</item>
@@ -170,7 +170,7 @@
     <item name="colorSubLabel">#333333</item>
     <item name="emoji_button_bg">#ffffff</item>
     <item name="emoji_color">#000000</item>
-    <item name="clipboard_divider_color" type="color">#000000</item>
+    <item name="clipboard_divider_color">#000000</item>
     <item name="clipboard_divider_height">2dp</item>
   </style>
   <style name="Desert" parent="@style/BaseTheme">

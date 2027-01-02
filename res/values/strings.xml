@@ -115,6 +115,9 @@
     <string name="launcher_button_imesettings">Enable keyboard</string>
     <string name="launcher_button_imepicker">Select keyboard</string>
     <string name="launcher_button_dictionaries">Install dictionaries</string>
+    <string name="gesture_swipe">Swipe from the center of the U key to its upper right corner.</string>
+    <string name="gesture_circle">Swipe up from the center of the G key and curve to the right.</string>
+    <string name="gesture_round_trip">Swipe from the center of the G key to its upper right corner and back.</string>
     <string name="launcher_description">This application is a virtual keyboard. Go to the system settings by clicking on the button below and enable Unexpected-Keyboard.</string>
     <string name="launcher_sourcecode">This is a free and open source application. You can find the source code or report bugs on GitHub.</string>
     <string name="launcher_tryhere">After enabling, you can try the keyboard here:</string>
@@ -164,6 +167,8 @@
     <string name="dictionaries_installed">Installed dictionaries:</string>
     <string name="dictionaries_available">The keyboard has no Internet access, so you\'ll have to download it using your web browser. Follow these two steps:\n\n1. Tap a language below to download it to your device.\n2. Tap the button above to import it.\n\nAvailable dictionaries:</string>
     <string name="dictionaries_download_failed">Download failed</string>
+    <string name="dictionary_download_action">Download dictionary for %s</string>
+    <string name="dictionary_remove_action">Remove dictionary for %s</string>
     <string name="dictionaries_import_button">Import dictionary file</string>
     <string name="dictionaries_import_success">Dictionary imported</string>
     <string name="dictionaries_import_failed">Import failed: Not a valid dictionary</string>
