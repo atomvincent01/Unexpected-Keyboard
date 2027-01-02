@@ -222,7 +222,7 @@ public class Keyboard2 extends InputMethodService
   @Override
   public void onStartInputView(EditorInfo info, boolean restarting)
   {
-    _config.editor_config.refresh(info, getResources());
+    _config.editor_config.refresh(info, getResources(), restarting);
     refresh_config();
     _config.refresh_special_layout(getResources());
     set_layout(_config.current_layout());
@@ -333,6 +333,7 @@ public class Keyboard2 extends InputMethodService
   public void onFinishInputView(boolean finishingInput)
   {
     super.onFinishInputView(finishingInput);
+    _keyeventhandler.finished();
     _keyboard_layout_view.reset();
   }
 
@@ -442,9 +443,7 @@ public class Keyboard2 extends InputMethodService
           break;
 
         case ACTION:
-          InputConnection conn = getCurrentInputConnection();
-          if (conn != null)
-            conn.performEditorAction(_config.editor_config.actionId);
+          _keyeventhandler.editor_action();
           break;
 
         case SWITCH_FORWARD:
@@ -512,6 +511,9 @@ public class Keyboard2 extends InputMethodService
     public void set_suggestions(Suggestions suggestions)
     {
       _candidates_view.set_candidates(suggestions);
+      // Moving the cursor by tapping the editor doesn't trigger a key redraw.
+      if (_config.split_layout)
+        _keyboard_layout_view.invalidate();
     }
 
     public String provide_stateful_key_symbol(KeyValue.Stateful q)

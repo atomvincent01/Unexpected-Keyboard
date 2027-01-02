@@ -55,8 +55,14 @@ public final class KeyEventHandler
     _suggestions.started();
     _typedword.started(_config, ic);
     _move_cursor_force_fallback =
-      _config.editor_config.should_move_cursor_force_fallback;
+      _config.editor_config.should_move_cursor_force_fallback || _typedword._transient_buffer;
     _last_action = null;
+  }
+
+  void finished()
+  {
+    _typedword.finished();
+    _suggestions.finished();
   }
 
   /** Selection has been updated. */
@@ -133,6 +139,9 @@ public final class KeyEventHandler
   @Override
   public void suggestion_entered(String text)
   {
+    // A completion key can be empty after moving to a different word.
+    if (text.isEmpty())
+      return;
     suggestion_entered(text,
         _config.suggestions_add_space && _typedword.is_eol());
     _last_action = _next_last_action;
@@ -142,9 +151,14 @@ public final class KeyEventHandler
   {
     if (add_space_after)
       text = text + " ";
+    String word = _typedword.get();
     int cur_rel = _typedword.cursor_relative();
-    replace_surrounding_text(_recv.getCurrentInputConnection(),
-        _typedword.get().length() + cur_rel, -cur_rel, text, add_space_after);
+    // RDP may only have the tail of the word. Leave the prefix in place.
+    boolean append = _typedword.remote_word_at_end() && !word.isEmpty() && text.startsWith(word);
+    if (!append || text.length() > word.length())
+      replace_surrounding_text(_recv.getCurrentInputConnection(),
+          append ? 0 : word.length() + cur_rel, -cur_rel,
+          append ? text.substring(word.length()) : text, add_space_after);
     _next_last_action = LastAction.SUGGESTION_ENTERED;
   }
 
@@ -280,16 +294,26 @@ public final class KeyEventHandler
       return;
     }
     _typedword.typed(text);
-    conn.commitText(text, 1);
+    boolean committed = conn.commitText(text, 1);
+    if (!committed && _typedword._transient_buffer)
+      _typedword.refresh_current_word();
   }
 
-  /** Include keys that insert several punctuation marks, such as "?!". */
-  static boolean closes_word(String text)
+  void editor_action()
+  {
+    InputConnection conn = _recv.getCurrentInputConnection();
+    if (conn != null && conn.performEditorAction(_config.editor_config.actionId))
+      _typedword.remote_line_ended();
+  }
+
+  /** Closing punctuation is only a potential boundary until whitespace follows. */
+  public static boolean closes_word(String text)
   {
     for (int i = 0; i < text.length(); i++)
     {
       char c = text.charAt(i);
-      if (".,;:!?…".indexOf(c) < 0 && Character.getType(c) != Character.END_PUNCTUATION)
+      if (".,;:!?…‥⁇⁈⁉‼。！？、，：；،؛؟".indexOf(c) < 0
+          && Character.getType(c) != Character.END_PUNCTUATION)
         return false;
     }
     return !text.isEmpty();
@@ -303,7 +327,8 @@ public final class KeyEventHandler
     conn.beginBatchEdit();
     try
     {
-      boolean deleted = conn.deleteSurroundingText(remove_before, remove_after);
+      boolean deleted = (remove_before != 0 || remove_after != 0)
+          && conn.deleteSurroundingText(remove_before, remove_after);
       boolean committed = conn.commitText(new_text, 1);
       if (deleted)
         _typedword.remove_surrounding_text(remove_before, remove_after);

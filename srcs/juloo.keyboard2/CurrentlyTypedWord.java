@@ -6,12 +6,14 @@ import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.SurroundingText;
-import androidx.annotation.RequiresApi;
 
 /** Keep track of the word being typed. This also tracks whether the selection
     is empty. */
 public final class CurrentlyTypedWord
 {
+  /** Read enough on each side for longer words, including compounds. */
+  static final int CONTEXT_LENGTH = 64;
+
   InputConnection _ic = null;
   Handler _handler;
   Callback _callback;
@@ -21,10 +23,16 @@ public final class CurrentlyTypedWord
   /** This can be disabled if the editor doesn't support looking at the text
       before the cursor. */
   boolean _enabled = false;
+  private boolean _suppress_text;
   /** The current word is empty while the selection is ongoing. */
   boolean _has_selection = false;
   /** Used to avoid concurrent refreshes in [delayed_refresh()]. */
   boolean _refresh_pending = false;
+  /** Only keep text that was just typed into a transient editor. */
+  boolean _transient_buffer;
+  private boolean _typed_at_end;
+  /** Only track the current input field's own edits. */
+  private RemoteText _remote;
 
   /** The estimated cursor position in UTF-16 units. Used to avoid expensive IPC
       calls when the typed word can be estimated locally with [typed]. When the
@@ -48,7 +56,16 @@ public final class CurrentlyTypedWord
 
   public String get()
   {
+    // Keep a possible apostrophe for the next keystroke, but never offer
+    // to replace a word and its closing quote together.
+    if (pending_quote())
+      return "";
     return _w.toString();
+  }
+
+  private boolean pending_quote()
+  {
+    return _w.length() > 0 && _w.charAt(_w.length() - 1) == '\'';
   }
 
   public boolean is_selection_not_empty()
@@ -75,22 +92,44 @@ public final class CurrentlyTypedWord
 
   public void started(Config conf, InputConnection ic)
   {
+    EditorConfig e = conf.editor_config;
+    boolean resume = e.restarting_remote_field && _enabled && _remote != null
+        && !_has_selection && !_refresh_pending;
     _handler.removeCallbacks(delayed_refresh_run);
     _refresh_pending = false;
-    _ic = ic;
     _spaced_suggestion = null;
+    _ic = e.should_show_candidates_view ? ic : null;
+    _suppress_text = !e.should_show_candidates_view;
+    _transient_buffer = e.track_remote_edits;
     _enabled = true;
-    EditorConfig e = conf.editor_config;
     _has_selection = e.initial_sel_start != e.initial_sel_end;
+    if (resume && !_has_selection && keep_remote_word(e.initial_sel_start))
+    {
+      read_remote();
+      return;
+    }
     _cursor = e.initial_sel_start;
-    if (_has_selection)
-      set_current_word(null, null);
+    if (_transient_buffer || _has_selection || _suppress_text
+        || e.initial_text_before_cursor == null || e.initial_text_after_cursor == null)
+      refresh_current_word();
     else
       set_current_word(e.initial_text_before_cursor, e.initial_text_after_cursor);
   }
 
+  void finished()
+  {
+    _enabled = _refresh_pending = false;
+    _ic = null;
+    _w = new StringBuilder();
+    _remote = null;
+    _spaced_suggestion = null;
+  }
+
   public void typed(String s)
   {
+    // Read before commit so a late refresh cannot discard the new prefix.
+    if (_enabled && _refresh_pending && (_transient_buffer || _w.length() == 0))
+      refresh_current_word();
     typed(s, false);
   }
 
@@ -100,7 +139,24 @@ public final class CurrentlyTypedWord
       return;
     _spaced_suggestion = suggestion_with_space ? s : null;
     _has_selection = false;
+    _cursor += s.length();
+    if (_suppress_text)
+      return;
+    boolean spaced = _transient_buffer && _w_cursor == 0 && is_eol()
+        && (suggestion_with_space || (s.equals(" ") && _w.length() > 0 && !pending_quote()));
+    if (s.length() > CONTEXT_LENGTH)
+      _remote = null;
+    else if (_transient_buffer)
+    {
+      if (_remote == null && _w.length() <= CONTEXT_LENGTH && is_eol())
+        _remote = new RemoteText(_w, _w_cursor, null);
+      if (_remote != null)
+        _remote.insert(s);
+      if (spaced && suggestion_with_space)
+        _spaced_suggestion = _w.toString() + s;
+    }
     type_chars(s);
+    _typed_at_end = _w_cursor == 0 && (_w.length() > 0 || spaced);
     callback();
   }
 
@@ -121,31 +177,104 @@ public final class CurrentlyTypedWord
     }
     else if (newSelStart != _cursor)
     {
+      if (_remote != null && keep_remote_word(newSelStart))
+        return;
+      _typed_at_end = false;
+      _remote = null;
+      // Reuse the cached word only if the editor moved from our known cursor.
+      boolean known_start = oldSelStart == _cursor;
+      _w_cursor += newSelStart - _cursor;
       _cursor = newSelStart;
-      _w_cursor += newSelStart - oldSelStart;
-      if (_w_cursor < -_w.length() || _w_cursor > 0)
+      if (!known_start || _w_cursor < -_w.length() || _w_cursor > 0)
         refresh_current_word();
+      else if (pending_quote())
+      {
+        update_boundaries(_w.length() + _w_cursor);
+        callback();
+      }
     }
+  }
+
+  boolean remote_word_at_end()
+  {
+    return _transient_buffer && _typed_at_end && _w_cursor == 0
+        && !_has_selection && !_refresh_pending;
+  }
+
+  /** The client may only echo the latest suffix, even after accepting a
+      suggestion and its space. Check both sides of our local cursor. */
+  private boolean keep_remote_word(int position)
+  {
+    if (_ic == null)
+      return false;
+    CharSequence after = _ic.getTextAfterCursor(1, 0);
+    CharSequence before = _ic.getTextBeforeCursor(CONTEXT_LENGTH + 1, 0);
+    int n = before == null ? 0 : before.length();
+    if (_remote.echoes_backspace(before, after))
+      return true;
+    boolean split = _cursor >= 0 && _cursor < _remote.cursor;
+    if (n == 0 && position != 0 && !split && (before == null || after == null))
+      return false;
+    if (!_remote.agrees(before, after))
+      return false;
+    _cursor = n;
+    return true;
+  }
+
+  private void read_remote()
+  {
+    CharSequence text = _remote.text;
+    read_word(text, _remote.cursor, text, _remote.cursor);
+  }
+
+  /** A submitted line can be followed by new input without an editor restart. */
+  void remote_line_ended()
+  {
+    if (!_enabled || !_transient_buffer)
+      return;
+    _refresh_pending = _has_selection = false;
+    _spaced_suggestion = null;
+    _cursor = 0;
+    set_current_word(null, null);
   }
 
   public void event_sent(int code, int meta)
   {
-    if (!_enabled)
+    // Shift alone does not move the cursor. A delayed read could replace
+    // the typed prefix with an older or empty remote input buffer.
+    if (!_enabled || code == KeyEvent.KEYCODE_SHIFT_LEFT || code == KeyEvent.KEYCODE_SHIFT_RIGHT)
       return;
-    if (code != KeyEvent.KEYCODE_SHIFT_LEFT && code != KeyEvent.KEYCODE_SHIFT_RIGHT)
-      _spaced_suggestion = null;
-    switch (code)
+    _spaced_suggestion = null;
+    if (code == KeyEvent.KEYCODE_ENTER && _transient_buffer)
     {
-      case KeyEvent.KEYCODE_DEL:
-        if (meta == 0 && _w.length() + _w_cursor > 0)
-          remove_surrounding_text(1, 0);
-        else
-          delayed_refresh();
-        break;
-      default:
-        delayed_refresh();
-        break;
+      remote_line_ended();
+      return;
     }
+    if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)
+    {
+      // Only the editor knows its rendered lines, even in a local text field.
+      set_current_word(null, null);
+      delayed_refresh();
+      return;
+    }
+    if (_remote != null && meta == 0 && !_has_selection)
+    {
+      int old = _remote.cursor;
+      if (_remote.edit(code))
+      {
+        _cursor = Math.max(0, _cursor + _remote.cursor - old);
+        read_remote();
+        if (code != KeyEvent.KEYCODE_DEL && code != KeyEvent.KEYCODE_FORWARD_DEL)
+          delayed_refresh();
+        return;
+      }
+    }
+    _remote = null;
+    _typed_at_end = false;
+    if (code == KeyEvent.KEYCODE_DEL && meta == 0 && _w.length() + _w_cursor > 0)
+      remove_surrounding_text(1, 0);
+    else
+      delayed_refresh();
   }
 
   public void remove_surrounding_text(int remove_before, int remove_after)
@@ -153,11 +282,19 @@ public final class CurrentlyTypedWord
     if (!_enabled)
       return;
     _spaced_suggestion = null;
+    if (_remote != null && !_remote.remove(remove_before, remove_after))
+      _remote = null;
     int len = _w.length();
     int c = len + _w_cursor;
-    _w.delete(Math.max(c - remove_before, 0), Math.max(Math.min(c + remove_after, len), 0));
+    int end = Math.min(c + remove_after, len);
+    _w.delete(Math.max(c - remove_before, 0), end);
+    // A remote word can span more than one local input buffer.
     _cursor -= remove_before;
-    _w_cursor -= remove_after;
+    if (_transient_buffer && _cursor < 0)
+      _cursor = 0;
+    // Only the part of the suffix that survived is still after the cursor.
+    _w_cursor = end - len;
+    update_boundaries(_w.length() + _w_cursor);
     callback();
   }
 
@@ -187,28 +324,14 @@ public final class CurrentlyTypedWord
 
   void callback()
   {
-    String w = _w.toString();
-    _callback.currently_typed_word(w);
+    _callback.currently_typed_word(get());
   }
 
-  /** Estimate the currently typed word after [chars] has been typed. */
   void type_chars(CharSequence s, int start, int end)
   {
-    int insert_start = 0;
-    // Editor selection offsets count UTF-16 units, even for non-BMP letters.
-    _cursor += end - start;
-    for (int i = start; i < end;)
-    {
-      int c = Character.codePointAt(s, i);
-      i += Character.charCount(c);
-      // [i >= end] might happen when the cursor is in the middle of a
-      // surrogate pair
-      if (!is_word_char(c) && i <= end)
-        insert_start = i;
-    }
-    if (insert_start > 0)
-      _w.setLength(0);
-    _w.insert(Math.max(_w.length() + _w_cursor, 0), s, insert_start, end);
+    int pos = _w.length() + _w_cursor;
+    _w.insert(pos, s, start, end);
+    update_boundaries(pos);
   }
 
   void type_chars(CharSequence s)
@@ -216,40 +339,75 @@ public final class CurrentlyTypedWord
     type_chars(s, 0, s.length());
   }
 
-  /** Append chars to the current word without moving the cursor. Return the
-      number of characters that were added in the current word. */
-  int append_chars(CharSequence s, int start, int end)
+  /** Scan both sides together so an apostrophe can join letters across the cursor. */
+  private void update_boundaries(int pos)
   {
-    int i = start;
-    while (i < end)
+    int cursor = _w.length() + _w_cursor;
+    // Recheck the apostrophe if its right neighbour changed.
+    if (pos > 0 && _w.charAt(pos - 1) == '\'')
+      pos--;
+    int word_start = 0;
+    for (int i = pos; i < _w.length();)
     {
-      int c = Character.codePointAt(s, i);
-      if (!is_word_char(c))
-        break;
-      _w.appendCodePoint(c);
-      i += Character.charCount(c);
+      int c = _w.codePointAt(i);
+      int next = i + Character.charCount(c);
+      if (!is_word_char(i, c))
+      {
+        if (i >= cursor)
+        {
+          _char_after = _w.charAt(i);
+          _w.setLength(i);
+          break;
+        }
+        // A cursor inside a surrogate pair must not leave half a separator
+        // in the replacement range.
+        if (next > cursor)
+          next = cursor;
+        word_start = next;
+      }
+      i = next;
     }
-    return i - start;
+    _w_cursor = cursor - _w.length();
+    _w.delete(0, word_start);
   }
 
-  int append_chars(CharSequence s)
+  /** Keep an apostrophe between letters, or pending at the typing position. */
+  private boolean is_word_char(int i, int c)
   {
-    return append_chars(s, 0, s.length());
+    if (c != '\'')
+      return is_word_char(c);
+    return i > 0 && Character.isLetter(_w.codePointBefore(i))
+        && (i + 1 == _w.length() ? _w_cursor == 0 : Character.isLetter(_w.codePointAt(i + 1)));
   }
 
   /** Refresh the current word by immediately querying the editor. */
   void refresh_current_word()
   {
     Logs.debug("Refresh current word");
+    boolean check_move = _refresh_pending && _remote != null && !_has_selection;
     _refresh_pending = false;
-    _w_cursor = 0;
-    if (_has_selection)
+    if (check_move && keep_remote_word(0))
+      return;
+    if (_has_selection || _ic == null)
+    {
       set_current_word(null, null);
-    else if (VERSION.SDK_INT >= 31)
-      set_current_word(_ic.getSurroundingText(20, 20, 0));
-    else
-      set_current_word(_ic.getTextBeforeCursor(20, 0),
-          _ic.getTextAfterCursor(20, 0));
+      return;
+    }
+    if (VERSION.SDK_INT >= 31)
+    {
+      SurroundingText st = _ic.getSurroundingText(CONTEXT_LENGTH, CONTEXT_LENGTH, 0);
+      if (st != null)
+      {
+        int sel = st.getSelectionStart();
+        if (sel != st.getSelectionEnd())
+          set_current_word(null, null);
+        else
+          set_current_word(st.getText(), sel, st.getText(), sel);
+        return;
+      }
+    }
+    set_current_word(_ic.getTextBeforeCursor(CONTEXT_LENGTH, 0),
+        _ic.getTextAfterCursor(CONTEXT_LENGTH, 0));
   }
 
   /** [before] and [after] can be null. */
@@ -258,34 +416,28 @@ public final class CurrentlyTypedWord
     set_current_word(before, (before == null) ? 0 : before.length(), after, 0);
   }
 
-  @RequiresApi(31)
-  void set_current_word(SurroundingText st)
-  {
-    if (st == null)
-    {
-      set_current_word(null, 0, null, 0);
-      return;
-    }
-    CharSequence text = st.getText();
-    int sel = st.getSelectionStart();
-    set_current_word(text, sel, text, sel);
-  }
-
   void set_current_word(CharSequence before, int before_len, CharSequence after, int after_start)
   {
+    _remote = null;
+    read_word(before, before_len, after, after_start);
+  }
+
+  private void read_word(CharSequence before, int before_len, CharSequence after, int after_start)
+  {
+    _typed_at_end = false;
     _w.setLength(0);
     _w_cursor = 0;
     _char_after = '\0';
-    if (before == null)
-      return;
-    int saved_cursor = _cursor;
-    type_chars(before, 0, before_len);
-    if (after != null && after_start < after.length())
+    if (before != null)
     {
-      _w_cursor = -append_chars(after, after_start, after.length());
-      _char_after = after.charAt(after_start);
+      if (after != null)
+      {
+        _w.append(after, after_start, after.length());
+        _w_cursor = -_w.length();
+      }
+      type_chars(before, 0, before_len);
+      _typed_at_end = _remote != null && _w_cursor == 0 && _w.length() > 0;
     }
-    _cursor = saved_cursor;
     callback();
   }
 
@@ -293,6 +445,10 @@ public final class CurrentlyTypedWord
       [refresh_current_word]. */
   void delayed_refresh()
   {
+    if (_handler == null)
+      return;
+    if (_refresh_pending)
+      _handler.removeCallbacks(delayed_refresh_run);
     _refresh_pending = true;
     _handler.postDelayed(delayed_refresh_run, 50);
   }
@@ -306,8 +462,7 @@ public final class CurrentlyTypedWord
     }
   };
 
-  /** A word is the longest consecutive sequence for which [is_word_char]
-      returns [true]. */
+  /** Potential word characters before checking the neighbours of an apostrophe. */
   public static boolean is_word_char(int c)
   {
     return Character.isLetterOrDigit(c) || (c == '\'');
