@@ -13,6 +13,8 @@ public final class LayoutGroups
 {
   public static final String KEY = "layout_groups";
   public static final String DEFAULT = "";
+  private static final String WIDE = ":wide";
+  private static final String NARROW = ":narrow";
 
   private String _selection_key;
   private List<Integer> _group = Collections.emptyList();
@@ -22,6 +24,16 @@ public final class LayoutGroups
   public static String member(String app, int index)
   {
     return app + ":" + index;
+  }
+
+  /** Only a rule can target all other apps. Remembered choices belong to
+      a specific package and one screen width class. */
+  static boolean valid_assignment_key(String key, boolean remembered)
+  {
+    if (!remembered)
+      return key.isEmpty() || Utils.valid_package_name(key);
+    return (key.endsWith(WIDE) || key.endsWith(NARROW))
+        && Utils.valid_package_name(key.substring(0, key.lastIndexOf(':')));
   }
 
   public static List<Integer> members(Set<String> rules, String app, int count)
@@ -104,7 +116,7 @@ public final class LayoutGroups
   {
     if (app == null)
       app = DEFAULT;
-    _selection_key = app.isEmpty() ? null : app + (wide ? ":wide" : ":narrow");
+    _selection_key = app.isEmpty() ? null : app + (wide ? WIDE : NARROW);
     _group = members(rules, app, count);
     boolean explicit = !_group.isEmpty() && !app.isEmpty();
     if (_group.isEmpty() && !app.isEmpty())

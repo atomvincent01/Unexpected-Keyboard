@@ -136,6 +136,7 @@ public class Keyboard2 extends InputMethodService
       dict_name = (_config.device_locales.default_ != null) ?
         _config.device_locales.default_.dictionary : null;
     _dictionaries.set_current_dictionary(_config, dict_name);
+    _suggestions.configure_learning(this);
   }
 
   /** Remember and apply the dictionary chosen by the user for the current

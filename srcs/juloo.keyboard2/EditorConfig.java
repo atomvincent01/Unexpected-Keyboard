@@ -43,24 +43,40 @@ public final class EditorConfig
   /** The remote document can keep the text when the local input buffer is cleared. */
   boolean transient_input_buffer;
   boolean restarting_remote_field;
-  boolean track_remote_edits;
   private int field_id;
 
   /** Suggestions. */
   // Doesn't override [_config.suggestions_enabled].
   public boolean should_show_candidates_view;
   public boolean allow_context;
+  private boolean allow_learning;
+  boolean track_remote_edits;
+  private static final Pattern MASK = Pattern.compile("[•●⬤⚫◉∙◦]|[*＊]{2,}");
 
   /** Editors can reveal a mask even when they omit the password variation. */
+  boolean check_learning_text(CharSequence before)
+  {
+    if (before == null || before.length() == 0)
+      return false;
+    if (MASK.matcher(before).find())
+      allow_learning = track_remote_edits = false;
+    return allow_learning;
+  }
+
+  public boolean allows_learning(Config conf)
+  {
+    return allow_learning && conf.learn_locally;
+  }
+
   private static final Pattern SENSITIVE = Pattern.compile(
-      "[•●⬤⚫◉∙◦]|[*＊]{2,}|password|passwort|kennwort|passphrase|passcode|passwd|passkey|secret|token|"
+      "password|passwort|kennwort|passphrase|passcode|passwd|passkey|secret|token|"
       + "einmalcode|sicherheitscode|bestätigungscode|verification.?code|login|"
       + "(?:^|[^a-z])(?:pin|tan|otp|2fa|cvv|cvc|pwd|pass)(?:$|[^a-z])",
       Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
-  static boolean sensitive_hint(CharSequence hint)
+  public static boolean sensitive_hint(CharSequence hint)
   {
-    return hint != null && SENSITIVE.matcher(hint).find();
+    return hint != null && (SENSITIVE.matcher(hint).find() || MASK.matcher(hint).find());
   }
 
   public EditorConfig() {}
@@ -141,13 +157,17 @@ public final class EditorConfig
         && (info.inputType & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0;
     allow_context = suggestions_allowed
         && (VERSION.SDK_INT < 26 || (options & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0);
-    // Both sides of a restart must be ordinary text fields in Windows App.
     int variation = info.inputType & InputType.TYPE_MASK_VARIATION;
-    track_remote_edits = transient_input_buffer && suggestions_allowed
+    // Current editing and learning are separate. A no-learning field can
+    // still display completions for the word being edited.
+    boolean safe_text = suggestions_allowed
         && supports_word_tracking(variation, transient_input_buffer)
         && !sensitive_hint(info.hintText) && !sensitive_hint(info.label)
         && !sensitive_hint(info.fieldName)
         && !sensitive_hint(initial_text_before_cursor) && !sensitive_hint(initial_text_after_cursor);
+    // A remote filter is eligible for editing only, never for learning.
+    allow_learning = allow_context && safe_text && variation != InputType.TYPE_TEXT_VARIATION_FILTER;
+    track_remote_edits = transient_input_buffer && safe_text;
     restarting_remote_field = same_field && track_remote_edits;
   }
 
@@ -186,7 +206,7 @@ public final class EditorConfig
           InputType.TYPE_TEXT_VARIATION_PASSWORD) != 0)
       return true;
     // Godot editor: Doesn't handle setSelection() but returns true.
-    return info.packageName.startsWith("org.godotengine.editor");
+    return info.packageName != null && info.packageName.startsWith("org.godotengine.editor");
   }
 
   /** Whether the caps state should be updated when input starts. [inputType]

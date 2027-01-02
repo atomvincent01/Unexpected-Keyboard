@@ -34,6 +34,14 @@ The keyboard uses the package of the local input field, so apps running inside
 a remote session share the same rule. Numeric and PIN fields keep their usual
 keyboard behavior.
 
+Under _Suggestions → Transfer to another device → Choose categories_, select
+_Layout assignments by app_ for the rules or _Last layout by app and screen width_
+for remembered choices. You can transfer either one independently when the
+devices have the same layouts in the same order. Importing only the rules
+keeps any compatible manual choices on the receiving device. For a new device, choose
+_Send everything_ to include the layouts and the switch that enables per-app
+layouts. The receiver can undo the transfer with _Restore previous state_.
+
 ## XML language overview
 A layout XML file comprises tags that start with `<` and end with `>`.
 * Every layout file starts with this declaration:

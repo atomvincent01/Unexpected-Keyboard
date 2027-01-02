@@ -2,6 +2,7 @@ package juloo.keyboard2.suggestions;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.os.Build;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.AttributeSet;
@@ -26,6 +27,7 @@ public class CandidatesView extends FrameLayout
   private int _visible_count;
   private Keyboard2View _keyboard;
   private View _controls;
+  private Suggestions _suggestions;
 
   public CandidatesView(Context context, AttributeSet attrs)
   {
@@ -47,6 +49,7 @@ public class CandidatesView extends FrameLayout
 
   public void set_candidates(Suggestions s)
   {
+    _suggestions = s;
     int count = s == null ? 0 : Math.min(s.count, _visible_count);
     for (int i = 0; i < _words.length; i++)
       _words[i].set_word(i < count ? s.suggestions[i] : null);
@@ -120,17 +123,36 @@ public class CandidatesView extends FrameLayout
         if (_word != null)
           Config.globalConfig().handler.suggestion_entered(_word);
       });
+      setOnLongClickListener(v -> {
+        if (!isLongClickable() || !editable(_word))
+          return false;
+        PersonalWordActivity.show(getContext(), _word);
+        return true;
+      });
+      setLongClickable(false);
       // The physical x position is set by place(), independently of text direction.
       addView(this, new LayoutParams(0, LayoutParams.MATCH_PARENT, Gravity.TOP));
     }
 
+    private boolean editable(String word)
+    {
+      if (word == null || this == _emoji || _suggestions == null)
+        return false;
+      PersonalDictionary d = _suggestions.personal();
+      return d != null && d.contains(word);
+    }
+
     void set_word(String word)
     {
-      if (TextUtils.equals(word, _word))
+      boolean learned = editable(word);
+      if (TextUtils.equals(word, _word) && learned == isLongClickable())
         return;
       cancelPendingInputEvents();
       setPressed(false);
       _word = word;
+      setLongClickable(learned);
+      if (Build.VERSION.SDK_INT >= 30)
+        setStateDescription(learned ? getResources().getString(R.string.learned_suggestion) : null);
       setContentDescription(word);
       setVisibility(word == null ? INVISIBLE : VISIBLE);
       invalidate();
@@ -154,7 +176,7 @@ public class CandidatesView extends FrameLayout
     protected void onDraw(Canvas canvas)
     {
       if (_word != null)
-        _keyboard.drawSuggestion(canvas, _word, getWidth(), getHeight(), isPressed());
+        _keyboard.drawSuggestion(canvas, _word, getWidth(), getHeight(), isPressed(), isLongClickable());
     }
   }
 

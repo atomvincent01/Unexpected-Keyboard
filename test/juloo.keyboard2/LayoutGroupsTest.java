@@ -18,6 +18,30 @@ public class LayoutGroupsTest
     groups.refresh(rules, app, 4, true);
   }
 
+  @Test public void transferable_keys_distinguish_rules_from_remembered_layouts()
+  {
+    assertTrue(LayoutGroups.valid_assignment_key(LayoutGroups.DEFAULT, false));
+    assertTrue(LayoutGroups.valid_assignment_key("org.example.client", false));
+    assertFalse(LayoutGroups.valid_assignment_key("org.example.client", true));
+    for (boolean wide : new boolean[]{ false, true })
+    {
+      groups.refresh(rules, "org.example.client", 4, wide);
+      assertTrue(groups.select_for_app(1));
+    }
+    assertEquals(2, groups.selections().size());
+    for (String entry : groups.selections())
+    {
+      String key = entry.substring(0, entry.lastIndexOf(':'));
+      assertTrue(LayoutGroups.valid_assignment_key(key, true));
+      assertFalse(LayoutGroups.valid_assignment_key(key, false));
+    }
+    for (String key : new String[]{ ":wide", "org.example:wide:narrow", "my app", "app:other" })
+    {
+      assertFalse(LayoutGroups.valid_assignment_key(key, false));
+      assertFalse(LayoutGroups.valid_assignment_key(key, true));
+    }
+  }
+
   @Test public void switch_apps_and_restore_normal_layout()
   {
     open(null);
