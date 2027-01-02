@@ -12,6 +12,12 @@ public class ConfigPrefs
   public Split_layout split_layout;
   public boolean suggestions;
   public boolean hide_suggestions_bar;
+  public int suggestions_count_left;
+  public int suggestions_count_right;
+  public float suggestions_key_width;
+  public int suggestions_text_percent;
+  public float suggestions_offset_left;
+  public float suggestions_offset_right;
   public boolean space_bar_auto_complete;
   public boolean suggestions_add_space;
   public float swipe_dist;
@@ -61,6 +67,12 @@ public class ConfigPrefs
     split_layout = Split_layout.of_string(prefs.getString("split_layout", "wide"), Split_layout.Wide);
     suggestions = prefs.getBoolean("suggestions", true);
     hide_suggestions_bar = prefs.getBoolean("hide_suggestions_bar", false);
+    suggestions_count_left = prefs.getInt("suggestions_count_left", 2);
+    suggestions_count_right = prefs.getInt("suggestions_count_right", 2);
+    suggestions_key_width = prefs.getFloat("suggestions_key_width", 3.0f);
+    suggestions_text_percent = prefs.getInt("suggestions_text_percent", 80);
+    suggestions_offset_left = prefs.getFloat("suggestions_offset_left", 0.0f);
+    suggestions_offset_right = prefs.getFloat("suggestions_offset_right", 0.0f);
     space_bar_auto_complete = prefs.getBoolean("space_bar_auto_complete", false);
     suggestions_add_space = prefs.getBoolean("suggestions_add_space", true);
     swipe_dist = float_of_string(prefs.getString("swipe_dist", "15"), 15.0f);

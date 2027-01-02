@@ -75,14 +75,17 @@ public final class CurrentlyTypedWord
 
   public void started(Config conf, InputConnection ic)
   {
+    _handler.removeCallbacks(delayed_refresh_run);
+    _refresh_pending = false;
     _ic = ic;
     _spaced_suggestion = null;
     _enabled = true;
     EditorConfig e = conf.editor_config;
     _has_selection = e.initial_sel_start != e.initial_sel_end;
     _cursor = e.initial_sel_start;
-    _w_cursor = 0;
-    if (!_has_selection)
+    if (_has_selection)
+      set_current_word(null, null);
+    else
       set_current_word(e.initial_text_before_cursor, e.initial_text_after_cursor);
   }
 

@@ -71,7 +71,7 @@ public final class LayoutModifier
       if (added_number_row != null)
         added_number_row = LayoutLandscapeModifier.transform_number_row(
             added_number_row.updateWidth(kw.keysWidth));
-      kw = LayoutLandscapeModifier.transform_to_landscape(kw);
+      kw = LayoutLandscapeModifier.transform_to_landscape(kw, false);
     }
     // Compose keys to add to the layout
     // 'extra_keys_keyset' reflects changes made to 'extra_keys'
